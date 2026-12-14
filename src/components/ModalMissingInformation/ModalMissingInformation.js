@@ -24,6 +24,29 @@ const MISSING_INFORMATION_MODAL_WHITELIST = [
 
 const EMAIL_VERIFICATION = 'EMAIL_VERIFICATION';
 
+// MiniFigLand: taken out of handleMissingInformationReminder, which still uses it, so the on-demand
+// reminder skips the same pages
+const isPageWhitelisted = (location, routes) =>
+  MISSING_INFORMATION_MODAL_WHITELIST.map(page => pathByRouteName(page, routes)).includes(
+    location.pathname
+  );
+
+// MiniFigLand: requesting or accepting a trade and publishing a figure open the email reminder on
+// demand (ui.duck), also for members the automatic reminder skips
+const isEmailVerificationPromptShown = props => {
+  const { currentUser, isEmailVerificationPromptOpen, location, routeConfiguration } = props;
+  const user = ensureCurrentUser(currentUser);
+  const emailUnverified = !!user.id && !user.attributes.emailVerified;
+  return (
+    !!isEmailVerificationPromptOpen &&
+    emailUnverified &&
+    !isPageWhitelisted(location, routeConfiguration)
+  );
+};
+
+const isReminderOpen = (props, state) =>
+  !!state.showMissingInformationReminder || isEmailVerificationPromptShown(props);
+
 class ModalMissingInformation extends Component {
   constructor(props) {
     super(props);
@@ -33,10 +56,52 @@ class ModalMissingInformation extends Component {
       hasSeenMissingInformationReminder: false,
     };
     this.handleMissingInformationReminder = this.handleMissingInformationReminder.bind(this);
+    this.returnFocus = null;
   }
 
-  componentDidUpdate() {
+  // MiniFigLand: the on-demand reminder opens from a button (request or accept a trade, publish a
+  // figure), so focus goes back there when it closes, as with the template's other button-opened
+  // modals. The opener names the element (emailVerificationPromptReturnFocusId): its button may
+  // have been disabled while the request ran, and Chrome then moved focus to the body. Otherwise
+  // it's the element that had focus. That is read here, before the update, because Modal moves
+  // focus into the reminder before this component's componentDidUpdate runs. The automatic
+  // reminder may already be open when the on-demand one is asked for (publishing reads the user
+  // again, which can open it first); focus is then in the reminder, so only the named element
+  // counts. The automatic reminder on its own is left as the template has it.
+  getSnapshotBeforeUpdate(prevProps, prevState) {
+    const askedOnDemand =
+      !isEmailVerificationPromptShown(prevProps) && isEmailVerificationPromptShown(this.props);
+    if (!askedOnDemand) {
+      return null;
+    }
+    const focused = isReminderOpen(prevProps, prevState) ? null : document.activeElement;
+    return {
+      elementId: this.props.emailVerificationPromptReturnFocusId || null,
+      focused: focused && focused !== document.body ? focused : null,
+      pathname: this.props.location?.pathname,
+    };
+  }
+
+  componentDidUpdate(prevProps, prevState, returnFocus) {
     const { currentUser, currentUserHasListings, currentUserHasOrders, location } = this.props;
+    // MiniFigLand: see getSnapshotBeforeUpdate. The element is found when the reminder closes,
+    // since it may be drawn after the reminder opened (the wizard's note). Nothing gets focus if
+    // the member has moved to another page.
+    if (returnFocus) {
+      this.returnFocus = returnFocus;
+    } else if (this.returnFocus && !isReminderOpen(this.props, this.state)) {
+      const { elementId, focused, pathname } = this.returnFocus;
+      this.returnFocus = null;
+      const element =
+        (elementId && document.getElementById(elementId)) || (focused?.isConnected && focused);
+      if (element && location?.pathname === pathname) {
+        element.focus();
+      }
+    }
+    // MiniFigLand: the on-demand reminder belongs to the page that opened it
+    if (prevProps.location?.pathname !== location?.pathname) {
+      this.closeEmailVerificationPrompt();
+    }
     const user = ensureCurrentUser(currentUser);
     this.handleMissingInformationReminder(
       user,
@@ -46,6 +111,20 @@ class ModalMissingInformation extends Component {
     );
   }
 
+  // MiniFigLand: each page has its own Topbar, so the on-demand reminder closes with the page that
+  // opened it
+  componentWillUnmount() {
+    this.closeEmailVerificationPrompt();
+  }
+
+  // MiniFigLand: closes the on-demand reminder (ui.duck)
+  closeEmailVerificationPrompt() {
+    const { isEmailVerificationPromptOpen, onCloseEmailVerificationPrompt } = this.props;
+    if (isEmailVerificationPromptOpen && onCloseEmailVerificationPrompt) {
+      onCloseEmailVerificationPrompt();
+    }
+  }
+
   handleMissingInformationReminder(
     currentUser,
     currentUserHasListings,
@@ -53,12 +132,9 @@ class ModalMissingInformation extends Component {
     newLocation
   ) {
     const routes = this.props.routeConfiguration;
-    const whitelistedPaths = MISSING_INFORMATION_MODAL_WHITELIST.map(page =>
-      pathByRouteName(page, routes)
-    );
 
     // Is the current page whitelisted?
-    const isPageWhitelisted = whitelistedPaths.includes(newLocation.pathname);
+    const isWhitelisted = isPageWhitelisted(newLocation, routes);
 
     // Track if path changes inside Page level component
     const pathChanged = newLocation.pathname !== this.props.location.pathname;
@@ -68,7 +144,7 @@ class ModalMissingInformation extends Component {
     // Is the reminder already shown on current page
     const showOnPathChange = notRemindedYet || pathChanged;
 
-    if (!isPageWhitelisted && showOnPathChange) {
+    if (!isWhitelisted && showOnPathChange) {
       // Emails are sent when order is initiated
       // Customer is likely to get email soon when she books something
       // Provider email should work - she should get an email when someone books a listing
@@ -100,11 +176,16 @@ class ModalMissingInformation extends Component {
     const user = ensureCurrentUser(currentUser);
     const classes = classNames(rootClassName || css.root, className);
 
+    // MiniFigLand: the reminder also opens on demand (isEmailVerificationPromptShown)
+    const showPrompt = isEmailVerificationPromptShown(this.props);
+    const showEmailReminder =
+      this.state.showMissingInformationReminder === EMAIL_VERIFICATION || showPrompt;
+
     let content = null;
 
     const currentUserLoaded = user && user.id;
     if (currentUserLoaded && isUserAuthorized(currentUser)) {
-      if (this.state.showMissingInformationReminder === EMAIL_VERIFICATION) {
+      if (showEmailReminder) {
         content = (
           <EmailReminder
             className={classes}
@@ -124,13 +205,18 @@ class ModalMissingInformation extends Component {
     return (
       <Modal
         id="MissingInformationReminder"
+        // MiniFigLand: the reminder can open over the order panel's modal, also in the same update
+        className={css.modalOnTop}
+        stackOnTop
         containerClassName={containerClassName}
-        isOpen={!!this.state.showMissingInformationReminder}
+        isOpen={isReminderOpen(this.props, this.state)}
         onClose={() => {
           this.setState({
             showMissingInformationReminder: null,
             hasSeenMissingInformationReminder: true,
           });
+          // MiniFigLand: closes the on-demand reminder too
+          this.closeEmailVerificationPrompt();
         }}
         usePortal
         onManageDisableScrolling={onManageDisableScrolling}
@@ -156,6 +242,10 @@ class ModalMissingInformation extends Component {
  * @param {Function} props.onManageDisableScrolling
  * @param {Object?} props.sendVerificationEmailError
  * @param {boolean} props.sendVerificationEmailInProgress
+ * @param {boolean?} props.isEmailVerificationPromptOpen open the email reminder now (ui.duck)
+ * @param {string?} props.emailVerificationPromptReturnFocusId element that gets focus when the
+ *   on-demand reminder closes (ui.duck)
+ * @param {Function?} props.onCloseEmailVerificationPrompt
  * @returns {JSX.Element} Modal element if user needs to be reminded
  */
 const EnhancedModalMissingInformation = props => {

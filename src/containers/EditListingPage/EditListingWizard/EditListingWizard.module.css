@@ -95,6 +95,12 @@
   composes: marketplaceModalParagraphStyles from global;
 }
 
+/* MiniFigLand: why the figure is still a draft, above the last tab's submit button (colored like
+   the panels' own publish errors there) */
+.emailUnverifiedNote {
+  color: var(--colorFail);
+}
+
 .customFieldMultiEnum {
   margin-bottom: 24px;
 

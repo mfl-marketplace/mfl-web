@@ -41,6 +41,14 @@
     text-decoration: none;
   }
 
+  /* MiniFigLand: mark the page the member is on, as the mobile menu does. NamedLink adds
+     NamedLink_active to the link whose URL is the current page. */
+  &:global(.NamedLink_active) {
+    color: var(--colorBlack);
+    border-bottom: 4px solid var(--marketplaceColor);
+    border-radius: 0;
+  }
+
   @media (--viewportMedium) {
     line-height: 16px;
     margin: 0;

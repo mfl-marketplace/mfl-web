@@ -4,6 +4,7 @@ import * as bookingProcess from './transactionProcessBooking';
 import * as inquiryProcess from './transactionProcessInquiry';
 import * as negotiationProcess from './transactionProcessNegotiation';
 import * as downloadProcess from './transactionProcessDownload';
+import * as tradeProcess from './transactionProcessTrade';
 
 // Supported unit types
 // Note: These are passed to translations/microcopy in certain cases.
@@ -26,6 +27,10 @@ export const BOOKING_PROCESS_NAME = 'default-booking';
 export const INQUIRY_PROCESS_NAME = 'default-inquiry';
 export const NEGOTIATION_PROCESS_NAME = 'default-negotiation';
 export const DOWNLOAD_PROCESS_NAME = 'default-download';
+// MiniFigLand trades. The linked trade-shipment process is left out of PROCESSES on purpose, so
+// the inbox lists only trades (see transactionProcessTradeShipment.js).
+export const TRADE_PROCESS_NAME = 'trade';
+export const TRADE_SHIPMENT_PROCESS_NAME = 'trade-shipment';
 
 /**
  * A process should export:
@@ -73,6 +78,14 @@ const PROCESSES = [
     alias: `${DOWNLOAD_PROCESS_NAME}/release-1`,
     process: downloadProcess,
     unitTypes: [FILE],
+  },
+  {
+    // Console's "Free messaging" listing types moved to this process in
+    // src/config/listing/listing.js keep their 'inquiry' unit type
+    name: TRADE_PROCESS_NAME,
+    alias: `${TRADE_PROCESS_NAME}/release-1`,
+    process: tradeProcess,
+    unitTypes: [INQUIRY],
   },
 ];
 
@@ -324,6 +337,14 @@ export const getAllTransitionsForEveryProcess = () => {
     return [...accTransitions, ...Object.values(processInfo.process.transitions)];
   }, []);
 };
+
+/**
+ * Check if the process is the trade process (T1)
+ *
+ * @param {String} processName
+ */
+export const isTradeProcess = processName =>
+  resolveLatestProcessName(processName) === TRADE_PROCESS_NAME;
 
 /**
  * Check if the process is purchase process

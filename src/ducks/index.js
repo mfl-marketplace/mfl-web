@@ -12,6 +12,8 @@ import hostedAssets from './hostedAssets.duck';
 import featuredListings from './featuredListings.duck';
 import marketplaceData from './marketplaceData.duck';
 import paymentMethods from './paymentMethods.duck';
+import shippingAddress from './shippingAddress.duck';
+import trades from './trades.duck';
 import stripe from './stripe.duck';
 import stripeConnectAccount from './stripeConnectAccount.duck';
 import user from './user.duck';
@@ -25,6 +27,8 @@ export {
   featuredListings,
   marketplaceData,
   paymentMethods,
+  shippingAddress,
+  trades,
   stripe,
   stripeConnectAccount,
   user,

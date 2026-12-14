@@ -1,4 +1,5 @@
-import React, { Component, useEffect } from 'react';
+import React, { Component, useEffect, useLayoutEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import classNames from 'classnames';
 
 // Import configs and util modules
@@ -43,6 +44,7 @@ import { INQUIRY_PROCESS_NAME, resolveLatestProcessName } from '../../../transac
 import {
   Heading,
   Modal,
+  NamedLink,
   NamedRedirect,
   Tabs,
   StripeConnectAccountStatusBox,
@@ -107,6 +109,8 @@ const tabsForListingType = (processName, listingTypeConfig) => {
     ['default-negotiation']: [DETAILS, ...locationMaybe, ...pricingMaybe, ...styleOrPhotosTab],
     ['default-inquiry']: [DETAILS, ...locationMaybe, ...pricingMaybe, ...styleOrPhotosTab],
     ['default-download']: [DETAILS, ...locationMaybe, FILES, ...pricingMaybe, ...styleOrPhotosTab],
+    // MiniFigLand trade listings: one figure, no price; the stock of 1 is set with the details
+    ['trade']: [DETAILS, ...styleOrPhotosTab],
   };
 
   return tabs[processName] || tabs['default-inquiry'];
@@ -364,6 +368,37 @@ const RedirectToStripe = ({ redirectFn }) => {
   return <FormattedMessage id="EditListingWizard.redirectingToStripe" />;
 };
 
+// MiniFigLand: says why the figure is still a draft when the email check stops publishing. The
+// last tab's submit button is in its panel's form, so the note goes just above that button, where
+// the panels show their own publish errors. The button is found the way the payout modal's onClose
+// finds it. Focus comes to the note when the email reminder closes: the button can't be named, as
+// it belongs to the panel's form.
+const EMAIL_UNVERIFIED_NOTE_ID = 'EditListingWizard.emailUnverifiedNote';
+const EmailUnverifiedNote = () => {
+  const [noteContainer] = useState(() => document.createElement('div'));
+
+  useLayoutEffect(() => {
+    const main = document.getElementsByTagName('main')?.[0];
+    const submitButtons = main?.querySelectorAll('button[type="submit"]');
+    const submitButton = submitButtons?.[submitButtons.length - 1];
+    if (!submitButton) {
+      return undefined;
+    }
+    submitButton.parentNode.insertBefore(noteContainer, submitButton);
+    return () => noteContainer.remove();
+  }, [noteContainer]);
+
+  return createPortal(
+    <p id={EMAIL_UNVERIFIED_NOTE_ID} className={css.emailUnverifiedNote} role="alert" tabIndex={-1}>
+      <FormattedMessage id="EditListingWizard.emailUnverifiedNote" />{' '}
+      <NamedLink name="ContactDetailsPage">
+        <FormattedMessage id="EditListingWizard.emailUnverifiedFix" />
+      </NamedLink>
+    </p>,
+    noteContainer
+  );
+};
+
 const getListingTypeConfig = (listing, selectedListingType, config) => {
   const existingListingType = listing?.attributes?.publicData?.listingType;
   const validListingTypes = config.listing.listingTypes;
@@ -419,6 +454,9 @@ const getListingTypeConfig = (listing, selectedListingType, config) => {
  * @param {propTypes.error} [props.stripeAccountError] - The error object for stripeAccount (TODO: errors object contains this)
  * @param {propTypes.error} [props.stripeAccountLinkError] - The error object for stripeAccountLink
  * @param {Function} props.onManageDisableScrolling - The on manage disable scrolling function
+ * @param {Function} props.onFetchCurrentUser - Reads the current user again (resolves to the user)
+ * @param {Function} props.onPromptEmailVerification - Opens the email verification reminder
+ * @param {Function} props.onClearUpdatedTab - Clears the saved mark of the wizard's tabs
  * @param {Array} props.fileUploads - Array of file upload state objects from redux
  * @param {boolean} props.fileUploadsDisabled - Whether file uploads were disabled at runtime
  * @param {boolean} props.hasPendingFileUploads - Whether any file is still uploading
@@ -435,15 +473,20 @@ class EditListingWizard extends Component {
 
     // Having this info in state would trigger unnecessary rerendering
     this.hasScrolledToTab = false;
+    // MiniFigLand: true while the email check before publishing reads the user again
+    this.isCheckingEmail = false;
 
     this.state = {
       draftId: null,
       showPayoutDetails: false,
       selectedListingType: null,
       mounted: false,
+      // MiniFigLand: the draft the email check stopped from publishing, for the note by its button
+      emailUnverifiedListingId: null,
     };
     this.handleCreateFlowTabScrolling = this.handleCreateFlowTabScrolling.bind(this);
     this.handlePublishListing = this.handlePublishListing.bind(this);
+    this.publishListing = this.publishListing.bind(this);
     this.handlePayoutModalClose = this.handlePayoutModalClose.bind(this);
   }
 
@@ -456,13 +499,75 @@ class EditListingWizard extends Component {
     if (!this.mounted) {
       this.mounted = true;
     }
+    // MiniFigLand: see componentWillUnmount; false again if React mounts this same wizard again
+    this.hasUnmounted = false;
+  }
+
+  componentDidUpdate(prevProps) {
+    // MiniFigLand: the email note goes as soon as the member saves again, e.g. to publish again
+    const saveStarted = this.props.updateInProgress && !prevProps.updateInProgress;
+    if (saveStarted && this.state.emailUnverifiedListingId) {
+      this.setState({ emailUnverifiedListingId: null });
+    }
+  }
+
+  componentWillUnmount() {
+    // MiniFigLand: the email check can settle after the member has left the wizard
+    this.hasUnmounted = true;
   }
 
   handleCreateFlowTabScrolling(shouldScroll) {
     this.hasScrolledToTab = shouldScroll;
   }
 
+  // MiniFigLand: Sharetribe sends no email to an unverified address, so a member verifies theirs
+  // before their figure goes live; otherwise they'd miss its trade requests. They may have verified
+  // in another tab, so the user is read again before the reminder opens.
   handlePublishListing(id) {
+    const { currentUser, onFetchCurrentUser, onPromptEmailVerification } = this.props;
+    if (
+      currentUser?.attributes?.emailVerified ||
+      !onFetchCurrentUser ||
+      !onPromptEmailVerification
+    ) {
+      this.publishListing(id);
+      return;
+    }
+    // A second click while the user is read again does nothing
+    if (this.isCheckingEmail) {
+      return;
+    }
+    this.isCheckingEmail = true;
+    onFetchCurrentUser()
+      .then(user => {
+        if (user?.attributes?.emailVerified) {
+          this.publishListing(id);
+        } else {
+          this.keepDraft(id);
+        }
+      })
+      .catch(() => this.keepDraft(id))
+      .finally(() => {
+        this.isCheckingEmail = false;
+      });
+  }
+
+  // MiniFigLand: the figure stays a draft. The reminder opens, the submit button gets its label
+  // back (the save left a checkmark on it) and a note by it says why. Once the member has left the
+  // wizard, none of this belongs to the page they're on.
+  keepDraft(id) {
+    if (this.hasUnmounted) {
+      return;
+    }
+    const { onClearUpdatedTab, onPromptEmailVerification } = this.props;
+    if (onClearUpdatedTab) {
+      onClearUpdatedTab();
+    }
+    this.setState({ emailUnverifiedListingId: id?.uuid || null });
+    onPromptEmailVerification({ returnFocusId: EMAIL_UNVERIFIED_NOTE_ID });
+  }
+
+  publishListing(id) {
     const {
       onPublishListingDraft,
       currentUser,
@@ -642,6 +747,14 @@ class EditListingWizard extends Component {
       return { name: 'EditListingPage', params: { ...params, tab } };
     };
 
+    // MiniFigLand: the email note sits by the publish button, which is on the last tab, and only
+    // for the draft the check stopped; never when editing a published listing
+    const showEmailUnverifiedNote =
+      isNewListingFlow &&
+      selectedTab === tabs[tabs.length - 1] &&
+      !!currentListing.id &&
+      currentListing.id.uuid === this.state.emailUnverifiedListingId;
+
     const formDisabled = getAccountLinkInProgress;
     const ensuredCurrentUser = ensureCurrentUser(currentUser);
     const currentUserLoaded = !!ensuredCurrentUser.id;
@@ -754,6 +867,7 @@ class EditListingWizard extends Component {
             );
           })}
         </Tabs>
+        {showEmailUnverifiedNote ? <EmailUnverifiedNote /> : null}
         <Modal
           id="EditListingWizard.payoutModal"
           isOpen={this.state.showPayoutDetails}

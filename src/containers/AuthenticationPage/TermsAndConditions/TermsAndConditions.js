@@ -77,6 +77,21 @@ const TermsAndConditions = props => {
           intl.formatMessage({ id: 'AuthenticationPage.termsAndConditionsAcceptRequired' })
         )}
       />
+      {/* MiniFigLand: members must be adults (no under-18 members until a legal review) */}
+      <FieldCheckboxGroup
+        name="ageConfirmed"
+        id={formId ? `${formId}.age-confirmed` : 'age-confirmed'}
+        optionLabelClassName={css.finePrint}
+        options={[
+          {
+            key: 'adult',
+            label: intl.formatMessage({ id: 'AuthenticationPage.ageConfirmText' }),
+          },
+        ]}
+        validate={requiredFieldArrayCheckbox(
+          intl.formatMessage({ id: 'AuthenticationPage.ageConfirmRequired' })
+        )}
+      />
     </div>
   );
 };

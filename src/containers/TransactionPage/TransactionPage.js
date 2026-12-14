@@ -35,6 +35,8 @@ import {
   isInquiryProcess,
   DOWNLOAD_PROCESS_NAME,
   isDownloadProcess,
+  isTradeProcess,
+  TRADE_SHIPMENT_PROCESS_NAME,
 } from '../../transactions/transaction';
 
 import { getMarketplaceEntities } from '../../ducks/marketplaceData.duck';
@@ -74,6 +76,7 @@ import RequestChangesModal from './RequestChangesModal/RequestChangesModal';
 import MakeCounterOfferModal from './MakeCounterOfferModal/MakeCounterOfferModal';
 import SendMessageForm from './SendMessageForm/SendMessageForm';
 import TransactionPanel from './TransactionPanel/TransactionPanel';
+import TradeSection from './TradeSection/TradeSection';
 
 import {
   makeTransition,
@@ -390,7 +393,9 @@ export const TransactionPageComponent = props => {
   const processName = resolveLatestProcessName(transaction?.attributes?.processName);
   let process = null;
   try {
-    process = processName ? getProcess(processName) : null;
+    // A trade's shipment isn't a process of its own here: the page opens its trade (see below)
+    process =
+      processName && processName !== TRADE_SHIPMENT_PROCESS_NAME ? getProcess(processName) : null;
   } catch (error) {
     // Process was not recognized!
   }
@@ -683,6 +688,22 @@ export const TransactionPageComponent = props => {
 
   const showListingImage = requireListingImage(foundListingTypeConfig);
 
+  // MiniFigLand: a trade's shipment (T2) has no page of its own; open its trade (T1) instead.
+  // The shipment's customer is the trade's owner (its provider), and the other way round.
+  const shipmentsTradeId =
+    transaction?.id?.uuid === params.id &&
+    transaction?.attributes?.processName === TRADE_SHIPMENT_PROCESS_NAME
+      ? transaction.attributes.metadata?.tradeTransactionId
+      : null;
+  if (shipmentsTradeId) {
+    return (
+      <NamedRedirect
+        name={isCustomerRole ? 'SaleDetailsPage' : 'OrderDetailsPage'}
+        params={{ id: shipmentsTradeId }}
+      />
+    );
+  }
+
   if (isDataAvailable && isProviderRole && !isOwnSale) {
     // If the user's user type does not have a provider role set, redirect
     // to 'orders' inbox tab. Otherwise, redirect to 'sales' tab.
@@ -958,7 +979,12 @@ export const TransactionPageComponent = props => {
           }
         />
       }
-      isInquiryProcess={processName === INQUIRY_PROCESS_NAME}
+      isInquiryProcess={processName === INQUIRY_PROCESS_NAME || isTradeProcess(processName)}
+      tradeSection={
+        isTradeProcess(processName) ? (
+          <TradeSection transaction={transaction} transactionRole={transactionRole} />
+        ) : null
+      }
       config={config}
       {...orderBreakdownMaybe}
       orderPanel={

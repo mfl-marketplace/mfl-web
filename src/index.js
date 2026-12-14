@@ -20,6 +20,9 @@ import { loadableReady } from '@loadable/component';
 // This ensures that the styles in marketplaceDefaults.css are included
 // as first ones in the final build CSS build file.
 import './styles/marketplaceDefaults.css';
+// MiniFigLand: the brand heading font, self-hosted (used through --fontFamilyHeading)
+import '@fontsource/libre-baskerville/400.css';
+import '@fontsource/libre-baskerville/700.css';
 
 // Configs and store setup
 import appSettings from './config/settings';

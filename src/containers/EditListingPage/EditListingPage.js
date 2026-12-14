@@ -23,7 +23,12 @@ import { ensureOwnListing } from '../../util/data';
 import { listingImageApiId, listingImageIdString } from './EditListingPage.shared';
 import { hasPermissionToPostListings, isUserAuthorized } from '../../util/userHelpers';
 import { getMarketplaceEntities } from '../../ducks/marketplaceData.duck';
-import { manageDisableScrolling, isScrollingDisabled } from '../../ducks/ui.duck';
+import {
+  manageDisableScrolling,
+  isScrollingDisabled,
+  openEmailVerificationPrompt,
+} from '../../ducks/ui.duck';
+import { fetchCurrentUser } from '../../ducks/user.duck';
 import {
   stripeAccountClearError,
   getStripeConnectAccountLink,
@@ -43,6 +48,7 @@ import {
   requestUpdateListing,
   requestImageUpload,
   removeListingImage,
+  clearUpdatedTab,
   savePayoutDetails,
   selectFileUploads,
   selectFileUploadsDisabled,
@@ -114,6 +120,10 @@ const pickRenderableImages = (
  * @param {Function} props.onDeleteAvailabilityException - The on delete availability exception function
  * @param {Function} props.onCreateListingDraft - The on create listing draft function
  * @param {Function} props.onPublishListingDraft - The on publish listing draft function
+ * @param {Function} props.onFetchCurrentUser - Reads the current user again (resolves to the user)
+ * @param {Function} props.onPromptEmailVerification - Opens the email verification reminder
+ *   ({ returnFocusId }: the element that gets focus when it closes)
+ * @param {Function} props.onClearUpdatedTab - Clears the saved mark of the wizard's tabs
  * @param {Function} props.onUpdateListing - The on update listing function
  * @param {Function} props.onImageUpload - The on image upload function
  * @param {Function} props.onRemoveListingImage - The on remove listing image function
@@ -161,6 +171,9 @@ export const EditListingPageComponent = props => {
     onDeleteAvailabilityException,
     onCreateListingDraft,
     onPublishListingDraft,
+    onFetchCurrentUser,
+    onPromptEmailVerification,
+    onClearUpdatedTab,
     onUpdateListing,
     onImageUpload,
     onRemoveListingImage,
@@ -315,6 +328,9 @@ export const EditListingPageComponent = props => {
           onUpdateListing={onUpdateListing}
           onCreateListingDraft={onCreateListingDraft}
           onPublishListingDraft={onPublishListingDraft}
+          onFetchCurrentUser={onFetchCurrentUser}
+          onPromptEmailVerification={onPromptEmailVerification}
+          onClearUpdatedTab={onClearUpdatedTab}
           onPayoutDetailsChange={onPayoutDetailsChange}
           onPayoutDetailsSubmit={onPayoutDetailsSubmit}
           onGetStripeConnectAccountLink={onGetStripeConnectAccountLink}
@@ -413,6 +429,14 @@ const mapDispatchToProps = dispatch => ({
   onUpdateListing: (tab, values, config) => dispatch(requestUpdateListing(tab, values, config)),
   onCreateListingDraft: (values, config) => dispatch(requestCreateListingDraft(values, config)),
   onPublishListingDraft: listingId => dispatch(requestPublishListingDraft(listingId)),
+  // MiniFigLand: publishing waits for a verified email address (see
+  // EditListingWizard.handlePublishListing); a refused publish gives the button its label back
+  onFetchCurrentUser: () =>
+    dispatch(
+      fetchCurrentUser({ enforce: true, updateHasListings: false, updateNotifications: false })
+    ),
+  onPromptEmailVerification: params => dispatch(openEmailVerificationPrompt(params)),
+  onClearUpdatedTab: () => dispatch(clearUpdatedTab()),
   onImageUpload: (data, listingImageConfig) =>
     dispatch(requestImageUpload(data, listingImageConfig)),
   onManageDisableScrolling: (componentId, disableScrolling) =>

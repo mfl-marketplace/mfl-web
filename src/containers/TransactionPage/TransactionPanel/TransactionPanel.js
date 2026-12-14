@@ -130,6 +130,7 @@ export class TransactionPanelComponent extends Component {
       hasViewingRights,
       transactionFieldsComponent,
       sendMessageForm,
+      tradeSection,
     } = this.props;
 
     const hasTransitions = transitions.length > 0;
@@ -227,6 +228,7 @@ export class TransactionPanelComponent extends Component {
               listingDeleted={listingDeleted}
             />
 
+            {tradeSection}
             {requestQuote}
             {offer}
             {transactionFieldsComponent}

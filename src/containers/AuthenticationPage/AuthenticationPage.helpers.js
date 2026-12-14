@@ -80,13 +80,28 @@ export const getExtendedDataMaybe = (submitValues, userType, userFields, extraDa
  * @param {Array} params.userFields
  * @returns {(values: Object) => void}
  */
+/**
+ * MiniFigLand: members confirm at sign-up that they're 18 or older. The checkbox value isn't
+ * stored as is: the time of the confirmation goes to the user's private data.
+ *
+ * @param {Array<string>} [ageConfirmed] The age checkbox value
+ * @returns {Object} Private data to add
+ */
+const pickAgeConfirmation = ageConfirmed =>
+  Array.isArray(ageConfirmed) && ageConfirmed.includes('adult')
+    ? { ageConfirmedAt: new Date().toISOString() }
+    : {};
+
 export const getHandleSubmitSignup = ({ submitSignup, userFields, userTypes }) => values => {
-  const { userType, email, password, fname, lname, displayName, ...rest } = values;
+  const { userType, email, password, fname, lname, displayName, ageConfirmed, ...rest } = values;
   const displayNameMaybe = displayName ? { displayName: displayName.trim() } : {};
 
   // Set referral to user private data if it exists and is valid
   const userTypeConfig = getUserTypeConfig(userType, userTypes);
-  const extraPrivateData = pickReferralData(userTypeConfig);
+  const extraPrivateData = {
+    ...pickReferralData(userTypeConfig),
+    ...pickAgeConfirmation(ageConfirmed),
+  };
 
   const submitParams = {
     email,
@@ -126,6 +141,7 @@ export const getHandleSubmitConfirm = ({
     firstName: newFirstName,
     lastName: newLastName,
     displayName,
+    ageConfirmed,
     ...rest
   } = values;
 
@@ -141,7 +157,10 @@ export const getHandleSubmitConfirm = ({
 
   // Set referral to user private data if it exists and is valid
   const userTypeConfig = getUserTypeConfig(userType, userTypes);
-  const extraPrivateData = pickReferralData(userTypeConfig);
+  const extraPrivateData = {
+    ...pickReferralData(userTypeConfig),
+    ...pickAgeConfirmation(ageConfirmed),
+  };
 
   // Pass other values as extended data according to user field configuration
   const extendedDataMaybe = getExtendedDataMaybe(rest, userType, userFields, {

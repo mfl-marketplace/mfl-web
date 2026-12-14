@@ -139,6 +139,24 @@ const LayoutWrapperAccountSettingsSideNav = props => {
     ...payoutDetailsMaybe,
     ...paymentMethodsMaybe,
     {
+      text: <FormattedMessage id="LayoutWrapperAccountSettingsSideNav.shippingAddressTabTitle" />,
+      selected: currentPage === 'ShippingAddressPage',
+      id: 'ShippingAddressPageTab',
+      linkProps: {
+        name: 'ShippingAddressPage',
+      },
+    },
+    {
+      text: (
+        <FormattedMessage id="LayoutWrapperAccountSettingsSideNav.manageSubscriptionTabTitle" />
+      ),
+      selected: currentPage === 'ManageSubscriptionPage',
+      id: 'ManageSubscriptionPageTab',
+      linkProps: {
+        name: 'ManageSubscriptionPage',
+      },
+    },
+    {
       text: <FormattedMessage id="LayoutWrapperAccountSettingsSideNav.manageAccountTabTitle" />,
       selected: currentPage === 'ManageAccountPage',
       id: 'ManageAccountPageTab',

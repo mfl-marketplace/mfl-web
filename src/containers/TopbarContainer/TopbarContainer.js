@@ -6,7 +6,7 @@ import loadable from '@loadable/component';
 
 import { sendVerificationEmail, hasCurrentUserErrors } from '../../ducks/user.duck';
 import { logout, authenticationInProgress } from '../../ducks/auth.duck';
-import { manageDisableScrolling } from '../../ducks/ui.duck';
+import { manageDisableScrolling, closeEmailVerificationPrompt } from '../../ducks/ui.duck';
 
 const Topbar = loadable(() => import(/* webpackChunkName: "Topbar" */ './Topbar/Topbar'));
 
@@ -20,6 +20,9 @@ const Topbar = loadable(() => import(/* webpackChunkName: "Topbar" */ './Topbar/
  * @param {Function} props.onResendVerificationEmail resend verification email function
  * @param {Object} props.sendVerificationEmailInProgress send verification email in progress
  * @param {Object} props.sendVerificationEmailError send verification email error
+ * @param {boolean} props.isEmailVerificationPromptOpen open the email reminder now
+ * @param {string?} props.emailVerificationPromptReturnFocusId element that gets focus when it closes
+ * @param {Function} props.onCloseEmailVerificationPrompt close the email reminder
  * @param {boolean} props.hasGenericError has generic error
  * @returns {JSX.Element}
  */
@@ -56,6 +59,8 @@ const mapStateToProps = state => {
     authScopes,
     sendVerificationEmailInProgress,
     sendVerificationEmailError,
+    isEmailVerificationPromptOpen: state.ui.emailVerificationPromptOpen,
+    emailVerificationPromptReturnFocusId: state.ui.emailVerificationPromptReturnFocusId,
     hasGenericError,
   };
 };
@@ -65,6 +70,7 @@ const mapDispatchToProps = dispatch => ({
   onManageDisableScrolling: (componentId, disableScrolling) =>
     dispatch(manageDisableScrolling(componentId, disableScrolling)),
   onResendVerificationEmail: () => dispatch(sendVerificationEmail()),
+  onCloseEmailVerificationPrompt: () => dispatch(closeEmailVerificationPrompt()),
 });
 
 // Note: it is important that the withRouter HOC is **outside** the

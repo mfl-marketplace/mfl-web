@@ -3,6 +3,7 @@ import classNames from 'classnames';
 
 // Import util modules
 import { FormattedMessage } from '../../../../util/reactIntl';
+import { isTradeListingType } from '../../../../util/trades';
 import {
   EXTENDED_DATA_SCHEMA_TYPES,
   LISTING_STATE_DRAFT,
@@ -291,6 +292,12 @@ const getInitialValues = (
  * @param {Object} props.config - The config object
  * @returns {JSX.Element}
  */
+// MiniFigLand: a trade listing is one figure. A new one gets a stock of 1, which trades reserve.
+const tradeStockMaybe = (listingType, listing) =>
+  isTradeListingType(listingType) && listing?.currentStock?.attributes?.quantity == null
+    ? { stockUpdate: { oldTotal: null, newTotal: 1 } }
+    : {};
+
 const EditListingDetailsPanel = props => {
   const {
     className,
@@ -428,6 +435,7 @@ const EditListingDetailsPanel = props => {
               },
               privateData: privateListingFields,
               ...setNoAvailabilityForUnbookableListings(transactionProcessAlias),
+              ...tradeStockMaybe(listingType, listing),
             };
 
             onSubmit(updateValues);

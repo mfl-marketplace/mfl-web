@@ -15,7 +15,14 @@ import {
   LISTING_PAGE_PARAM_TYPE_EDIT,
   LISTING_PAGE_PARAM_TYPE_NEW,
 } from '../../util/urlHelpers';
-import { createCurrentUser, createStock, createOwnListing, fakeIntl } from '../../util/testData';
+import { LISTING_STATE_DRAFT } from '../../util/types';
+import {
+  createCurrentUser,
+  createImage,
+  createStock,
+  createOwnListing,
+  fakeIntl,
+} from '../../util/testData';
 import {
   renderWithProviders as render,
   testingLibrary,
@@ -32,6 +39,7 @@ import {
   PHOTOS,
   PRICING,
   PRICING_AND_STOCK,
+  STYLE,
 } from './EditListingWizard/EditListingWizardTab';
 
 const { screen, userEvent, waitFor, within } = testingLibrary;
@@ -3359,5 +3367,240 @@ describe('EditListingPageComponent', () => {
     const tabLabelDelivery = 'EditListingWizard.tabLabelDelivery';
     expect(screen.getByText(tabLabelDelivery)).toBeInTheDocument();
     expect(screen.getByText(tabLabelPhotos)).toBeInTheDocument();
+  });
+});
+
+// MiniFigLand: a figure is only published once its owner's email address is verified
+// (EditListingWizard.handlePublishListing)
+describe('EditListingWizard: email check before publishing', () => {
+  // Trade listings: Console's "Free messaging" type, which the config moves to the trade process
+  const tradeListingTypes = images => [
+    {
+      id: 'minifigure',
+      label: 'Minifigure',
+      transactionProcess: { name: 'default-inquiry', alias: 'default-inquiry/release-1' },
+      unitType: 'inquiry',
+      defaultListingFields: {
+        description: true,
+        images,
+        location: false,
+        payoutDetails: false,
+        price: false,
+      },
+    },
+  ];
+
+  const figureImage = id => {
+    const image = createImage(id);
+    const variant = (name, size) => ({
+      name,
+      width: size,
+      height: size,
+      url: `https://picsum.photos/${size}/${size}/`,
+    });
+    return {
+      ...image,
+      attributes: {
+        ...image.attributes,
+        variants: {
+          ...image.attributes.variants,
+          'listing-card': variant('listing-card', 400),
+          'listing-card-2x': variant('listing-card-2x', 800),
+        },
+      },
+    };
+  };
+
+  const figure = (state = LISTING_STATE_DRAFT) =>
+    createOwnListing(
+      'figure',
+      {
+        title: 'Red guard',
+        description: 'A guard in red',
+        state,
+        publicData: {
+          listingType: 'minifigure',
+          transactionProcessAlias: 'trade/release-1',
+          unitType: 'inquiry',
+        },
+      },
+      { images: [figureImage('figure-image')] }
+    );
+
+  const unverifiedMember = createCurrentUser('member', { emailVerified: false });
+  const verifiedMember = createCurrentUser('member');
+
+  // A promise the test settles, e.g. a save or a user read still running
+  const deferred = () => {
+    let resolve;
+    const promise = new Promise(r => {
+      resolve = r;
+    });
+    return { promise, resolve };
+  };
+
+  const NOTE = 'EditListingWizard.emailUnverifiedNote';
+  const PUBLISH_PHOTOS = 'EditListingWizard.trade.new.savePhotos';
+
+  const renderWizard = ({
+    images = true,
+    tab = PHOTOS,
+    type = LISTING_PAGE_PARAM_TYPE_DRAFT,
+    listing = figure(),
+  } = {}) => {
+    const config = getConfig(tradeListingTypes(images), []);
+    const routeConfiguration = getRouteConfiguration(config.layout);
+    const props = {
+      params: { id: listing.id.uuid, slug: 'red-guard', type, tab },
+      currentUser: unverifiedMember,
+      getOwnListing: () => listing,
+      fetchInProgress: false,
+      location: { search: '' },
+      history: { push: noop, replace: noop },
+      getAccountLinkInProgress: false,
+      intl: fakeIntl,
+      onGetStripeConnectAccountLink: noop,
+      onManageDisableScrolling: noop,
+      onFetchExceptions: noop,
+      onAddAvailabilityException: noop,
+      onDeleteAvailabilityException: noop,
+      onCreateListingDraft: noop,
+      onPublishListingDraft: jest.fn(),
+      onUpdateListing: jest.fn(() => Promise.resolve({ data: { data: { id: listing.id } } })),
+      onFetchCurrentUser: jest.fn(() => Promise.resolve(unverifiedMember)),
+      onPromptEmailVerification: jest.fn(),
+      onClearUpdatedTab: jest.fn(),
+      onImageUpload: noop,
+      onRemoveListingImage: noop,
+      onPayoutDetailsChange: noop,
+      onPayoutDetailsSubmit: noop,
+      fileUploads: [],
+      fileUploadsDisabled: false,
+      hasPendingFileUploads: false,
+      allFilesUploadedAndVerified: false,
+      onUploadFile: noop,
+      onClearUploadedFiles: noop,
+      onDownloadFile: noop,
+      page: {
+        uploadedImages: {},
+        uploadedImagesOrder: [],
+        removedImageIds: [],
+        monthlyExceptionQueries: {},
+        allExceptions: [],
+        payoutDetailsSaved: false,
+        payoutDetailsSaveInProgress: false,
+        updatedTab: null,
+        updateInProgress: false,
+      },
+      scrollingDisabled: false,
+    };
+    const utils = render(<EditListingPageComponent {...props} />, { config, routeConfiguration });
+    const rerenderWith = changes =>
+      utils.rerender(<EditListingPageComponent {...props} {...changes} />);
+    return { ...utils, props, rerenderWith };
+  };
+
+  it.each([
+    [PHOTOS, true, PUBLISH_PHOTOS],
+    [STYLE, false, 'EditListingWizard.trade.new.saveStyle'],
+  ])(
+    "keeps an unverified member's figure a draft and says why above the %s tab's button",
+    async (tab, images, publishButtonName) => {
+      const user = userEvent.setup();
+      const { props } = renderWizard({ tab, images });
+      const publishButton = screen.getByRole('button', { name: publishButtonName });
+
+      await user.click(publishButton);
+
+      await waitFor(() => expect(props.onPromptEmailVerification).toHaveBeenCalledTimes(1));
+      expect(props.onUpdateListing).toHaveBeenCalledTimes(1);
+      expect(props.onFetchCurrentUser).toHaveBeenCalledTimes(1);
+      expect(props.onPublishListingDraft).not.toHaveBeenCalled();
+      // The save marked the tab as saved, which shows a checkmark instead of the button's label
+      expect(props.onClearUpdatedTab).toHaveBeenCalledTimes(1);
+
+      const note = screen.getByText(NOTE).closest('p');
+      expect(note).toHaveAttribute('role', 'alert');
+      expect(
+        within(note).getByRole('link', { name: 'EditListingWizard.emailUnverifiedFix' })
+      ).toHaveAttribute('href', '/account/contact-details');
+      // Right above the button, in its form
+      expect(note.parentElement.nextElementSibling).toBe(publishButton);
+    }
+  );
+
+  it('hides the note as soon as the member saves again, and publishes once verified', async () => {
+    const user = userEvent.setup();
+    const { props, rerenderWith } = renderWizard();
+    await user.click(screen.getByRole('button', { name: PUBLISH_PHOTOS }));
+    expect(await screen.findByText(NOTE)).toBeInTheDocument();
+
+    // The member verifies their email address elsewhere and publishes again
+    const save = deferred();
+    props.onUpdateListing.mockReturnValueOnce(save.promise);
+    props.onFetchCurrentUser.mockResolvedValueOnce(verifiedMember);
+    await user.click(screen.getByRole('button', { name: PUBLISH_PHOTOS }));
+    rerenderWith({ page: { ...props.page, updateInProgress: true } });
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+
+    rerenderWith({ page: { ...props.page, updateInProgress: false } });
+    await act(async () => save.resolve({ data: { data: { id: figure().id } } }));
+
+    await waitFor(() => expect(props.onPublishListingDraft).toHaveBeenCalledTimes(1));
+    expect(props.onPromptEmailVerification).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+  });
+
+  it('never shows the note when editing a published figure', async () => {
+    const user = userEvent.setup();
+    const { props, rerenderWith } = renderWizard();
+    await user.click(screen.getByRole('button', { name: PUBLISH_PHOTOS }));
+    expect(await screen.findByText(NOTE)).toBeInTheDocument();
+
+    // The figure was published from another tab, and the member now edits it here
+    const published = figure('published');
+    rerenderWith({
+      params: { ...props.params, type: LISTING_PAGE_PARAM_TYPE_EDIT },
+      getOwnListing: () => published,
+    });
+    const saveButton = screen.getByRole('button', { name: 'EditListingWizard.edit.savePhotos' });
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+
+    // Saving a published figure doesn't check the email address again
+    await user.click(saveButton);
+    await waitFor(() => expect(props.onUpdateListing).toHaveBeenCalledTimes(2));
+    expect(props.onFetchCurrentUser).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+  });
+
+  it('opens nothing when the member has left before the check comes back', async () => {
+    const user = userEvent.setup();
+    const { props, unmount } = renderWizard();
+    const read = deferred();
+    props.onFetchCurrentUser.mockReturnValueOnce(read.promise);
+
+    await user.click(screen.getByRole('button', { name: PUBLISH_PHOTOS }));
+    await waitFor(() => expect(props.onFetchCurrentUser).toHaveBeenCalledTimes(1));
+    unmount();
+    await act(async () => read.resolve(unverifiedMember));
+
+    expect(props.onPromptEmailVerification).not.toHaveBeenCalled();
+    expect(props.onClearUpdatedTab).not.toHaveBeenCalled();
+    expect(props.onPublishListingDraft).not.toHaveBeenCalled();
+  });
+
+  it('still publishes when the check finds the email verified after the member has left', async () => {
+    const user = userEvent.setup();
+    const { props, unmount } = renderWizard();
+    const read = deferred();
+    props.onFetchCurrentUser.mockReturnValueOnce(read.promise);
+
+    await user.click(screen.getByRole('button', { name: PUBLISH_PHOTOS }));
+    await waitFor(() => expect(props.onFetchCurrentUser).toHaveBeenCalledTimes(1));
+    unmount();
+    await act(async () => read.resolve(verifiedMember));
+
+    expect(props.onPublishListingDraft).toHaveBeenCalledTimes(1);
+    expect(props.onPromptEmailVerification).not.toHaveBeenCalled();
   });
 });

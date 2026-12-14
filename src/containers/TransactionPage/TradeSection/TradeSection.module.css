@@ -1,0 +1,231 @@
+@import '../../../styles/customMediaQueries.css';
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin: 24px 24px 0 24px;
+
+  @media (--viewportMedium) {
+    margin: 32px 0 0 0;
+  }
+}
+
+.figures {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.figure {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.figureLabel {
+  margin: 0 0 8px 0;
+  font-size: 14px;
+  font-weight: var(--fontWeightSemiBold);
+  color: var(--colorGrey700);
+}
+
+.figureLink {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--colorGrey700);
+
+  &:hover {
+    text-decoration: none;
+  }
+}
+
+.figureImage {
+  width: 100%;
+  max-width: 160px;
+  border-radius: var(--borderRadiusMedium);
+  overflow: hidden;
+  background-color: var(--colorGrey50);
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.figureTitle {
+  font-weight: var(--fontWeightMedium);
+  overflow-wrap: anywhere;
+}
+
+.swap {
+  align-self: center;
+  font-size: 24px;
+  color: var(--colorGrey300);
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.text {
+  margin: 0;
+}
+
+.note {
+  margin: 0;
+  color: var(--colorGrey700);
+}
+
+.error {
+  margin: 0;
+  color: var(--colorFail);
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+
+  & > button:not(.declineButton) {
+    width: auto;
+    padding: 0 24px;
+  }
+}
+
+.declineButton {
+  align-self: flex-start;
+  color: var(--colorGrey700);
+
+  .buttons & {
+    align-self: center;
+  }
+}
+
+.parcels {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.parcel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--colorGrey100);
+  border-radius: var(--borderRadiusMedium);
+}
+
+.parcelTitle {
+  margin: 0;
+  font-weight: var(--fontWeightSemiBold);
+}
+
+.parcelStatus {
+  margin: 0;
+}
+
+/* Shipping payment: a call to action on the page, the payment in a modal */
+
+.shippingCta {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--colorGrey100);
+  border-radius: var(--borderRadiusMedium);
+}
+
+.shippingCtaTitle {
+  margin: 0;
+  padding: 0;
+  font-size: 18px;
+  font-weight: var(--fontWeightSemiBold);
+}
+
+.modalContainer {
+  composes: marketplaceModalBaseStyles from global;
+
+  @media (--viewportMedium) {
+    flex-basis: 520px;
+  }
+}
+
+.modalTitle {
+  composes: marketplaceModalTitleStyles from global;
+}
+
+.shipping {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.shippingAddresses {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shippingAddressTabs {
+  margin-top: 8px;
+}
+
+.shippingPrice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shippingTotal {
+  margin: 0;
+  font-size: 20px;
+  font-weight: var(--fontWeightBold);
+}
+
+.paymentElement {
+  min-height: 120px;
+}
+
+.payButton {
+  @media (--viewportMedium) {
+    width: auto;
+    padding: 0 32px;
+    align-self: flex-start;
+  }
+}
+
+.finePrint {
+  margin: 0;
+  font-size: 14px;
+  color: var(--colorGrey700);
+}
+
+.labelLink {
+  font-weight: var(--fontWeightSemiBold);
+}
+
+.cancel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.modalButtons {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin-top: 32px;
+}

@@ -36,7 +36,11 @@
   /* B&W and Grey palette */
 
   --colorWhite: hsl(0 0% 100%);
-  --colorGrey50: hsl(240 3% 98%);
+  /* MiniFigLand: Gallery White #FAFAF8, the brand's page background (was hsl(240 3% 98%)) */
+  --colorGrey50: #fafaf8;
+  /* MiniFigLand: Collector Gold #C8A24A. Only for fills behind navy text or on navy surfaces:
+     it has 5:1 contrast with navy but only 2.4:1 with white, so never use it for text on white. */
+  --colorBrandGold: #c8a24a;
   --colorGrey100: hsl(240 3% 90%);
   --colorGrey200: hsl(240 3% 80%);
   --colorGrey300: hsl(240 3% 70%);
@@ -83,8 +87,12 @@
   --colorStatusFinalState: var(--colorGrey600);
 
   /* ================ Font ================ */
-  --fontFamily: -apple-system, BlinkMacSystemFont, 'Inter', Helvetica, Arial, sans-serif,
+  /* MiniFigLand: Inter is the brand font for navigation, controls and body copy, so it comes
+     before the Apple system font (the template put Inter second, as a fallback) */
+  --fontFamily: 'Inter', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif,
     'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
+  /* MiniFigLand: Libre Baskerville for brand and editorial headings (self-hosted, see src/index.js) */
+  --fontFamilyHeading: 'Libre Baskerville', Georgia, 'Times New Roman', serif;
 
   --fontWeightRegular: 400;
   --fontWeightMedium: 500;
@@ -264,6 +272,15 @@ a {
 a:hover {
   text-decoration: underline;
   cursor: pointer;
+}
+
+/* MiniFigLand: page and section titles and modal titles use the brand heading font. Smaller
+   headings (h3 and below) are mostly labels and controls in the template, so they stay in Inter,
+   as do the .h1-.h6 classes on non-heading elements (filter labels, avatar initials and such). */
+h1,
+h2,
+.marketplaceModalTitleStyles {
+  font-family: var(--fontFamilyHeading);
 }
 
 h1 {

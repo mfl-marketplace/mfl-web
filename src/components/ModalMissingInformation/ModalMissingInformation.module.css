@@ -2,6 +2,12 @@
   /* Adding empty .root class to enforce className overwrite */
 }
 
+/* MiniFigLand: the reminder can open over another open modal, such as the order panel on phones.
+   Both sit in the portal root with the same z-index, and the later one would cover it. */
+.modalOnTop {
+  z-index: calc(var(--zIndexModal) + 2);
+}
+
 /* Title of the modal */
 .modalTitle {
   composes: marketplaceModalTitleStyles from global;
@@ -15,6 +21,8 @@
 /* Make the email pop */
 .email {
   font-weight: var(--fontWeightHighlightEmail);
+  /* MiniFigLand: a long address wraps instead of widening the modal past a phone screen */
+  overflow-wrap: anywhere;
 }
 
 .helperLink {

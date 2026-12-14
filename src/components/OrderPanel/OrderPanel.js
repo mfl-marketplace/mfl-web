@@ -32,6 +32,7 @@ import {
   isBookingProcess,
   isNegotiationProcess,
   isInquiryProcess,
+  isTradeProcess,
   isPurchaseProcess,
   isDownloadProcess,
   resolveLatestProcessName,
@@ -53,6 +54,9 @@ const BookingFixedDurationForm = loadable(() =>
   import(
     /* webpackChunkName: "BookingFixedDurationForm" */ './BookingFixedDurationForm/BookingFixedDurationForm'
   )
+);
+const TradeRequestForm = loadable(() =>
+  import(/* webpackChunkName: "TradeRequestForm" */ './TradeRequestForm/TradeRequestForm')
 );
 const InquiryWithoutPaymentForm = loadable(() =>
   import(
@@ -362,6 +366,8 @@ const OrderPanel = props => {
 
   const showDownloadForm = mounted && !isClosed && isDownload;
   const showInquiryForm = mounted && !isClosed && isInquiry;
+  // MiniFigLand: trade listings get the trade request form
+  const showTradeRequestForm = mounted && !isClosed && isTradeProcess(processName);
   // if listing is a request, we show the negotiation form (reverse negotiation). User (provider) needs to make an offer first.
   const showNegotiationForm = mounted && !isClosed && isNegotiation && unitType === REQUEST;
   // if listing is an offer, we show the "request a quote" form as user needs to ask for a quote first from the provider.
@@ -553,6 +559,12 @@ const OrderPanel = props => {
             isOwnListing={isOwnListing}
             {...sharedProps}
           />
+        ) : showTradeRequestForm ? (
+          <TradeRequestForm
+            listing={listing}
+            isOwnListing={isOwnListing}
+            currentStock={currentStock}
+          />
         ) : showInquiryForm ? (
           <InquiryWithoutPaymentForm
             formId="OrderPanelInquiryForm"
@@ -621,6 +633,8 @@ const OrderPanel = props => {
               <FormattedMessage id="OrderPanel.ctaButtonMessageRequestAQuote" />
             ) : showDownloadForm ? (
               <FormattedMessage id="OrderPanel.ctaButtonMessageDownload" />
+            ) : showTradeRequestForm ? (
+              <FormattedMessage id="OrderPanel.ctaButtonMessageTrade" />
             ) : (
               <FormattedMessage id="OrderPanel.ctaButtonMessageInquiry" />
             )}

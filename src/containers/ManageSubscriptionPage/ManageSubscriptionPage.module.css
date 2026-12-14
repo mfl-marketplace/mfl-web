@@ -1,0 +1,63 @@
+@import '../../styles/customMediaQueries.css';
+
+.content {
+  @media (--viewportMedium) {
+    margin: 32px auto 0 auto;
+    max-width: 564px;
+  }
+
+  @media (--viewportLarge) {
+    margin: 0;
+    max-width: 960px;
+  }
+}
+
+.desktopTopbar,
+.mobileTopbar {
+  box-shadow: none;
+}
+
+.intro {
+  margin: 0 0 24px 0;
+  color: var(--colorGrey700);
+}
+
+.notice {
+  margin: 0 0 24px 0;
+  padding: 12px 16px;
+  border-left: 4px solid var(--marketplaceColor);
+  border-radius: var(--borderRadiusMedium);
+  background-color: var(--colorGrey50);
+}
+
+.success {
+  border-left-color: var(--colorSuccess);
+}
+
+.warning {
+  border-left-color: var(--colorAttention);
+}
+
+.error {
+  border-left-color: var(--colorFail);
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--colorGrey700);
+}
+
+.plans {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (--viewportLarge) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

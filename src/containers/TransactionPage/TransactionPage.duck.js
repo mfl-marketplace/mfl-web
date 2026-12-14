@@ -23,6 +23,7 @@ import {
   getProcess,
   isBookingProcess,
   isNegotiationProcess,
+  TRADE_SHIPMENT_PROCESS_NAME,
 } from '../../transactions/transaction';
 import { messageHasPendingFiles, executeFileUpload } from '../../util/fileHelpers';
 
@@ -282,6 +283,10 @@ const fetchTransactionPayloadCreator = (
       const processName = resolveLatestProcessName(transaction.attributes.processName);
 
       try {
+        // A trade's shipment has no process module: its page opens the trade
+        if (processName === TRADE_SHIPMENT_PROCESS_NAME) {
+          return response;
+        }
         const process = getProcess(processName);
         const isInquiry = process.getState(transaction) === process.states.INQUIRY;
 

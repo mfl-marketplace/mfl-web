@@ -159,6 +159,10 @@ describe('ConfirmSignupForm', () => {
     expect(screen.getByRole('button', { name: 'ConfirmSignupForm.signUp' })).toBeDisabled();
     fireEvent.click(screen.getByLabelText(/AuthenticationPage.termsAndConditionsAcceptText/i));
 
+    // MiniFigLand: the 18+ confirmation is required too
+    expect(screen.getByRole('button', { name: 'ConfirmSignupForm.signUp' })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(/AuthenticationPage.ageConfirmText/i));
+
     // Test that sign up button is enabled after typing the final value and selecting the checkbox
     expect(screen.getByRole('button', { name: 'ConfirmSignupForm.signUp' })).toBeEnabled();
   });

@@ -151,3 +151,79 @@ export const createUserWithIdp = body => {
 export const deleteUserAccount = body => {
   return post('/api/delete-account', body);
 };
+
+// Memberships (Stripe Billing). See server/api/membership/.
+//
+// The plans, and the current user's membership as it is in Stripe right now.
+export const fetchMembership = () => {
+  return request('/api/membership', { method: methods.GET });
+};
+
+// Brings the current user's membership up to date with Stripe when Stripe sends them back.
+// body: { sessionId } after Checkout, {} after the billing portal.
+export const syncMembership = body => {
+  return post('/api/membership/sync', body);
+};
+
+// Stripe Checkout URL for a new membership. body: { planId }
+export const createMembershipCheckout = body => {
+  return post('/api/membership/checkout', body);
+};
+
+// Stripe customer portal URL. body: { planId? } (opens the portal on changing to that plan)
+export const createMembershipBillingPortal = body => {
+  return post('/api/membership/billing-portal', body);
+};
+
+// Ship-to or ship-from address, checked with Shippo and saved to the user's private data.
+// body: { kind, address, confirmed? } or { kind: 'shipFrom', sameAsShipTo: true }.
+// See server/api/shipping-address/.
+export const saveShippingAddress = body => {
+  return post('/api/shipping-address', body);
+};
+
+// Trades: one figure for another (server/api/trades). Each answers { transactionId, ... } or
+// fails with { code } (see src/util/trades.js).
+// body: { listingId, offeredListingId }
+export const requestTrade = body => {
+  return post('/api/trades', body);
+};
+
+export const acceptTrade = transactionId => {
+  return post(`/api/trades/${transactionId}/accept`, {});
+};
+
+// body: { requestedListingId? }
+export const requestTradeChanges = (transactionId, body) => {
+  return post(`/api/trades/${transactionId}/request-changes`, body);
+};
+
+// body: { offeredListingId }
+export const updateTradeOffer = (transactionId, body) => {
+  return post(`/api/trades/${transactionId}/offer`, body);
+};
+
+// Shipping, once a trade is accepted. Each member pays for the parcel coming to them.
+// => { quote, payBy, customerSessionClientSecret }
+export const quoteTradeShipping = transactionId => {
+  return post(`/api/trades/${transactionId}/shipping/quote`, {});
+};
+
+// body: { confirmationTokenId, expectedTotalCents }
+// => { transactionId, status: 'paid' } or
+//    { transactionId, status: 'requires_action', paymentIntentId, clientSecret }
+export const payTradeShipping = (transactionId, body) => {
+  return post(`/api/trades/${transactionId}/shipping/pay`, body);
+};
+
+// body: { paymentIntentId? } => { transactionId, status }
+export const syncTradeShipping = (transactionId, body) => {
+  return post(`/api/trades/${transactionId}/shipping/sync`, body);
+};
+
+export const cancelTrade = transactionId => {
+  return post(`/api/trades/${transactionId}/cancel`, {});
+};
+
+// Link that opens the label of the parcel the member sends (a PDF), e.g. in a new tab
+export const tradeLabelUrl = transactionId => `${apiBaseUrl()}/api/trades/${transactionId}/label`;

@@ -17,10 +17,12 @@ import {
 } from '../config.shared';
 import {
   getSupportedProcessesInfo,
+  TRADE_PROCESS_NAME,
   BOOKING_PROCESS_NAME,
   PURCHASE_PROCESS_NAME,
   NEGOTIATION_PROCESS_NAME,
 } from '../../transactions/transaction';
+import { TRADE_LISTING_TYPES, TRADE_PROCESS_ALIAS } from '../../util/trades';
 import { EXTENDED_DATA_SCHEMA_TYPES } from '../../util/types';
 
 // Letters, numbers, dashes, underscores — no spaces
@@ -103,10 +105,18 @@ export const hasClashWithBuiltInPublicDataKey = listingFields => {
 // Restructure hosted listing config //
 ///////////////////////////////////////
 
+// MiniFigLand: Console's listing type editor offers only the default processes, so trade listing
+// types are made there with "Free messaging" and moved to the trade process here.
+const tradeProcessMaybe = (listingTypeId, transactionProcess) =>
+  TRADE_LISTING_TYPES.includes(listingTypeId)
+    ? { name: TRADE_PROCESS_NAME, alias: TRADE_PROCESS_ALIAS }
+    : transactionProcess;
+
 const restructureListingTypes = hostedListingTypes => {
   return (
     hostedListingTypes?.map(listingType => {
-      const { id, label, transactionProcess, unitType, ...rest } = listingType;
+      const { id, label, transactionProcess: hostedProcess, unitType, ...rest } = listingType;
+      const transactionProcess = hostedProcess ? tradeProcessMaybe(id, hostedProcess) : null;
       return transactionProcess
         ? {
             listingType: id,

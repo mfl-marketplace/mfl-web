@@ -153,6 +153,9 @@ const TopbarComponent = props => {
     onResendVerificationEmail,
     sendVerificationEmailInProgress,
     sendVerificationEmailError,
+    isEmailVerificationPromptOpen,
+    emailVerificationPromptReturnFocusId,
+    onCloseEmailVerificationPrompt,
     showGenericError,
     config,
     routeConfiguration,
@@ -430,6 +433,9 @@ const TopbarComponent = props => {
         onResendVerificationEmail={onResendVerificationEmail}
         sendVerificationEmailInProgress={sendVerificationEmailInProgress}
         sendVerificationEmailError={sendVerificationEmailError}
+        isEmailVerificationPromptOpen={isEmailVerificationPromptOpen}
+        emailVerificationPromptReturnFocusId={emailVerificationPromptReturnFocusId}
+        onCloseEmailVerificationPrompt={onCloseEmailVerificationPrompt}
       />
 
       <GenericError show={showGenericError} />
@@ -459,6 +465,9 @@ const TopbarComponent = props => {
  * @param {Function} props.onResendVerificationEmail
  * @param {Object} props.sendVerificationEmailInProgress
  * @param {Object} props.sendVerificationEmailError
+ * @param {boolean} props.isEmailVerificationPromptOpen open the email reminder now
+ * @param {string?} props.emailVerificationPromptReturnFocusId element that gets focus when it closes
+ * @param {Function} props.onCloseEmailVerificationPrompt
  * @param {boolean} props.showGenericError
  * @param {Object} props.history
  * @param {Function} props.history.push

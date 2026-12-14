@@ -20,6 +20,57 @@ const KEY_ESCAPE = 'Escape';
 const PAGE_ROOT_ID = 'root';
 const PORTAL_ROOT_ID = 'portal-root';
 
+// MiniFigLand: a modal can open on top of another, such as the email reminder over the order panel
+// on phones. The template assumed one open modal: closing the top one made the page behind the
+// other reachable again, and one Escape closed both. So the open portal modals are listed here in
+// the order they are drawn, bottom to top: the page stays inert until the last one closes, Escape
+// closes only the topmost, and focus goes to the topmost. That is the order they opened, except
+// that a modal drawn above the others (stackOnTop, the email reminder) stays on top of the list
+// when another opens after it, or in the same update. Only lifecycle methods and handlers change
+// the list, so it stays empty on the server.
+const openPortalModals = [];
+// Escape keyups that already closed the topmost modal. Every Modal listens to keyup on body, and
+// once the topmost has closed, the one below it is topmost for the rest of the same event.
+const usedEscapeEvents = new WeakSet();
+
+const updatePageInert = () => {
+  const pageRoot = document.getElementById(PAGE_ROOT_ID);
+  if (openPortalModals.length > 0) {
+    pageRoot?.setAttribute('inert', '');
+  } else {
+    pageRoot?.removeAttribute('inert');
+  }
+};
+
+const topPortalModal = () => openPortalModals[openPortalModals.length - 1];
+
+const addOpenPortalModal = modal => {
+  if (!openPortalModals.includes(modal)) {
+    const firstOnTop = modal.props.stackOnTop
+      ? -1
+      : openPortalModals.findIndex(m => m.props.stackOnTop);
+    if (firstOnTop > -1) {
+      openPortalModals.splice(firstOnTop, 0, modal);
+    } else {
+      openPortalModals.push(modal);
+    }
+  }
+  updatePageInert();
+};
+
+// When the topmost closes, focus goes into the one now on top, as it did when that one opened
+const removeOpenPortalModal = modal => {
+  const index = openPortalModals.indexOf(modal);
+  if (index > -1) {
+    const wasTop = modal === topPortalModal();
+    openPortalModals.splice(index, 1);
+    if (wasTop && topPortalModal()) {
+      topPortalModal().refDiv.current?.focus();
+    }
+  }
+  updatePageInert();
+};
+
 class Portal extends React.Component {
   constructor(props) {
     super(props);
@@ -65,6 +116,7 @@ class Portal extends React.Component {
  * @param {Function} props.onClose
  * @param {Function} props.onManageDisableScrolling
  * @param {boolean} props.usePortal
+ * @param {boolean?} props.stackOnTop drawn above other open modals (MiniFigLand: the email reminder)
  * @returns {JSX.Element} Modal element
  */
 export class ModalComponent extends Component {
@@ -86,7 +138,8 @@ export class ModalComponent extends Component {
     const { id, isOpen, onManageDisableScrolling, usePortal } = this.props;
     onManageDisableScrolling(id, isOpen);
     if (usePortal && isOpen) {
-      document.getElementById(PAGE_ROOT_ID)?.setAttribute('inert', '');
+      // MiniFigLand: see openPortalModals
+      addOpenPortalModal(this);
     }
     window.document.body.addEventListener('keyup', this.handleBodyKeyUp);
 
@@ -104,6 +157,20 @@ export class ModalComponent extends Component {
 
   componentDidUpdate(prevProps) {
     const { id, isOpen, onManageDisableScrolling, focusElementId } = prevProps;
+    // MiniFigLand: ModalInMobile turns usePortal off together with isOpen, so a closing modal is
+    // found from its previous props. The template only checked the new usePortal and left the page
+    // inert when ModalInMobile closed without its close button, such as on Back or a resize to the
+    // desktop layout.
+    const wasOpenInPortal = !!(prevProps.usePortal && isOpen);
+    const isOpenInPortal = !!(this.props.usePortal && this.props.isOpen);
+    if (wasOpenInPortal && !isOpenInPortal) {
+      removeOpenPortalModal(this);
+    }
+    // MiniFigLand: listed before it takes focus, which it does only if it is the topmost
+    if (isOpenInPortal && !wasOpenInPortal) {
+      addOpenPortalModal(this);
+    }
+
     if (this.props.isOpen !== isOpen) {
       onManageDisableScrolling(id, this.props.isOpen);
 
@@ -111,13 +178,12 @@ export class ModalComponent extends Component {
       // we need to set the focus inside Modal manually
       if (this.props.usePortal) {
         if (this.props.isOpen) {
-          this.refDiv.current.focus();
-          document.getElementById(PAGE_ROOT_ID)?.setAttribute('inert', '');
-        } else {
-          document.getElementById(PAGE_ROOT_ID)?.removeAttribute('inert');
-          if (focusElementId) {
-            document.getElementById(focusElementId)?.focus();
+          // MiniFigLand: a modal that opens under one drawn above it leaves focus there
+          if (topPortalModal() === this) {
+            this.refDiv.current.focus();
           }
+        } else if (focusElementId) {
+          document.getElementById(focusElementId)?.focus();
         }
       }
     }
@@ -126,9 +192,12 @@ export class ModalComponent extends Component {
   componentWillUnmount() {
     const { id, onManageDisableScrolling, focusElementId } = this.props;
     window.document.body.removeEventListener('keyup', this.handleBodyKeyUp);
-    window.document.body.removeEventListener('resize', this.handleResize);
+    // MiniFigLand: the listener is added on window. The template removed it from body, so it was
+    // never removed and kept every closed page's modals in memory.
+    window.removeEventListener('resize', this.handleResize);
     onManageDisableScrolling(id, false);
-    document.getElementById(PAGE_ROOT_ID)?.removeAttribute('inert');
+    // MiniFigLand: the page stays inert while another portal modal is open
+    removeOpenPortalModal(this);
     if (focusElementId) {
       document.getElementById(focusElementId)?.focus();
     }
@@ -137,6 +206,15 @@ export class ModalComponent extends Component {
   handleBodyKeyUp(event) {
     const { isOpen } = this.props;
     if (event.key === KEY_ESCAPE && isOpen) {
+      // MiniFigLand: while a portal modal is open, Escape closes only the topmost one. The modals
+      // below it and the ones without a portal ignore it, also after the topmost has closed.
+      const topModal = openPortalModals[openPortalModals.length - 1];
+      if (usedEscapeEvents.has(event) || (topModal && topModal !== this)) {
+        return;
+      }
+      if (topModal) {
+        usedEscapeEvents.add(event);
+      }
       this.handleClose(event);
     }
   }
@@ -144,7 +222,9 @@ export class ModalComponent extends Component {
   handleClose(event) {
     const { id, onClose, onManageDisableScrolling } = this.props;
     onManageDisableScrolling(id, false);
-    document.getElementById(PAGE_ROOT_ID)?.removeAttribute('inert');
+    // MiniFigLand: the page stays inert while another portal modal is open. This runs before
+    // onClose, which may move focus back into the page.
+    removeOpenPortalModal(this);
     onClose(event);
   }
 

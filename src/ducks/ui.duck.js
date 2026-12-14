@@ -4,6 +4,12 @@ import { createSlice } from '@reduxjs/toolkit';
 
 const initialState = {
   disableScrollRequests: [],
+  // MiniFigLand: the email verification reminder (ModalMissingInformation), opened when a member
+  // with an unverified email address tries to trade or publish a figure. returnFocusId names the
+  // element that gets focus when it closes: the button that opened it may have been disabled while
+  // its request ran, and a disabled button loses focus.
+  emailVerificationPromptOpen: false,
+  emailVerificationPromptReturnFocusId: null,
 };
 
 const uiSlice = createSlice({
@@ -24,12 +30,24 @@ const uiSlice = createSlice({
         state.disableScrollRequests = [...disableScrollRequests, { componentId, disableScrolling }];
       }
     },
+    openEmailVerificationPrompt: (state, action) => {
+      state.emailVerificationPromptOpen = true;
+      state.emailVerificationPromptReturnFocusId = action.payload?.returnFocusId || null;
+    },
+    closeEmailVerificationPrompt: state => {
+      state.emailVerificationPromptOpen = false;
+      state.emailVerificationPromptReturnFocusId = null;
+    },
   },
 });
 
 // ================ Exports ================ //
 
-export const { disableScrolling } = uiSlice.actions;
+export const {
+  disableScrolling,
+  openEmailVerificationPrompt,
+  closeEmailVerificationPrompt,
+} = uiSlice.actions;
 export default uiSlice.reducer;
 
 // ================ Helper function ================ //

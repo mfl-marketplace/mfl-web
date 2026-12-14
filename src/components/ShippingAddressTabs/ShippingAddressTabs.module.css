@@ -1,0 +1,49 @@
+.intro {
+  margin: 0 0 24px 0;
+  color: var(--colorGrey700);
+}
+
+.success {
+  margin: 0 0 24px 0;
+  padding: 12px 16px;
+  border-left: 4px solid var(--colorSuccess);
+  border-radius: var(--borderRadiusMedium);
+  background-color: var(--colorGrey50);
+}
+
+.saved {
+  margin: 0 0 32px 0;
+  padding: 16px;
+  border: 1px solid var(--colorGrey100);
+  border-radius: var(--borderRadiusMedium);
+}
+
+.savedTitle {
+  margin: 0 0 8px 0;
+  font-weight: var(--fontWeightSemiBold);
+}
+
+.address {
+  display: flex;
+  flex-direction: column;
+  font-style: normal;
+}
+
+.verifiedBy {
+  margin: 8px 0 0 0;
+  font-size: 14px;
+  color: var(--colorGrey700);
+}
+
+.tabs {
+  margin: 0 0 24px 0;
+}
+
+.differentButton {
+  width: auto;
+  padding: 0 24px;
+}
+
+.useShipToButton {
+  margin-left: 16px;
+}
