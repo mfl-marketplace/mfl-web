@@ -1,0 +1,1 @@
+{{set-translations (asset "content/email-texts.json")}}{{#with transaction}}{{t "Trade.Requested.Subject" "{customerDisplayName} wants to trade for {listingTitle}" listingTitle=listing.title customerDisplayName=customer.display-name providerDisplayName=provider.display-name marketplaceName=marketplace.name}}{{/with}}

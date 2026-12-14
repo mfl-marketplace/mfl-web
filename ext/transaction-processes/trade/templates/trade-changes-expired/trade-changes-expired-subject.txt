@@ -1,0 +1,1 @@
+{{set-translations (asset "content/email-texts.json")}}{{#with transaction}}{{t "Trade.ChangesExpired.Subject" "The trade request for {listingTitle} expired" listingTitle=listing.title customerDisplayName=customer.display-name providerDisplayName=provider.display-name marketplaceName=marketplace.name}}{{/with}}

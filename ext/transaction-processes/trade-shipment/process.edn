@@ -1,0 +1,187 @@
+;; MiniFigLand trade shipment (T2): parcel 2 of a trade (requester -> owner). The owner is the
+;; customer and pays for it; the requester is the provider and ships their figure. Started by the
+;; server with the owner's token while it handles the owner's accept on the trade (T1). Members
+;; never see it on its own: the trade page shows it, and the inbox lists only trades.
+{:format :v3,
+ :transitions
+ [{:name :transition/initiate-shipment,
+   :actor :actor.role/customer,
+   :privileged? true,
+   :actions [{:name :action/create-pending-stock-reservation} {:name :action/privileged-update-metadata}],
+   :to :state/awaiting-payment}
+  {:name :transition/operator-record-payment,
+   :actor :actor.role/operator,
+   :actions [{:name :action/update-protected-data} {:name :action/privileged-update-metadata}],
+   :from :state/awaiting-payment,
+   :to :state/shipping-paid}
+  {:name :transition/expire-payment,
+   :at
+   {:fn/plus
+    [{:fn/timepoint [:time/first-entered-state :state/awaiting-payment]}
+     {:fn/period ["PT48H"]}]},
+   :actions [{:name :action/decline-stock-reservation}],
+   :from :state/awaiting-payment,
+   :to :state/payment-expired}
+  {:name :transition/expire-payment-after-paid,
+   :at
+   {:fn/plus
+    [{:fn/timepoint [:time/first-entered-state :state/awaiting-payment]}
+     {:fn/period ["PT48H"]}]},
+   :actions [{:name :action/decline-stock-reservation}],
+   :from :state/shipping-paid,
+   :to :state/payment-expired}
+  {:name :transition/operator-cancel,
+   :actor :actor.role/operator,
+   :actions [{:name :action/decline-stock-reservation}],
+   :from :state/awaiting-payment,
+   :to :state/cancelled}
+  {:name :transition/operator-cancel-after-paid,
+   :actor :actor.role/operator,
+   :actions [{:name :action/decline-stock-reservation}],
+   :from :state/shipping-paid,
+   :to :state/cancelled}
+  {:name :transition/operator-mark-label-ready,
+   :actor :actor.role/operator,
+   :actions [{:name :action/accept-stock-reservation} {:name :action/privileged-update-metadata}],
+   :from :state/shipping-paid,
+   :to :state/label-ready}
+  {:name :transition/operator-cancel-after-labels,
+   :actor :actor.role/operator,
+   :actions [{:name :action/cancel-stock-reservation}],
+   :from :state/label-ready,
+   :to :state/cancelled}
+  {:name :transition/operator-mark-in-transit,
+   :actor :actor.role/operator,
+   :actions [{:name :action/privileged-update-metadata}],
+   :from :state/label-ready,
+   :to :state/in-transit}
+  {:name :transition/operator-mark-delivered,
+   :actor :actor.role/operator,
+   :actions [{:name :action/privileged-update-metadata}],
+   :from :state/in-transit,
+   :to :state/delivered}
+  {:name :transition/operator-mark-delivered-from-label-ready,
+   :actor :actor.role/operator,
+   :actions [{:name :action/privileged-update-metadata}],
+   :from :state/label-ready,
+   :to :state/delivered}
+  {:name :transition/mark-received,
+   :actor :actor.role/customer,
+   :actions [],
+   :from :state/delivered,
+   :to :state/received}
+  {:name :transition/mark-received-from-in-transit,
+   :actor :actor.role/customer,
+   :actions [],
+   :from :state/in-transit,
+   :to :state/received}
+  {:name :transition/auto-mark-received,
+   :at
+   {:fn/plus
+    [{:fn/timepoint [:time/last-entered-state :state/delivered]}
+     {:fn/period ["P3D"]}]},
+   :actions [],
+   :from :state/delivered,
+   :to :state/received}
+  {:name :transition/report-problem,
+   :actor :actor.role/customer,
+   :actions [],
+   :from :state/delivered,
+   :to :state/problem-reported}
+  {:name :transition/report-problem-from-in-transit,
+   :actor :actor.role/customer,
+   :actions [],
+   :from :state/in-transit,
+   :to :state/problem-reported}
+  {:name :transition/operator-resolve-problem,
+   :actor :actor.role/operator,
+   :actions [],
+   :from :state/problem-reported,
+   :to :state/received}
+  {:name :transition/operator-cancel-after-problem,
+   :actor :actor.role/operator,
+   :actions [],
+   :from :state/problem-reported,
+   :to :state/cancelled}
+  {:name :transition/review-by-customer,
+   :actor :actor.role/customer,
+   :actions [{:name :action/post-review-by-customer} {:name :action/publish-reviews}],
+   :from :state/received,
+   :to :state/reviewed}
+  {:name :transition/expire-review-period,
+   :at
+   {:fn/plus
+    [{:fn/timepoint [:time/first-entered-state :state/received]}
+     {:fn/period ["P14D"]}]},
+   :actions [],
+   :from :state/received,
+   :to :state/completed}],
+ :notifications
+ [{:name :notification/payment-reminder,
+   :on :transition/initiate-shipment,
+   :to :actor.role/customer,
+   :at
+   {:fn/plus
+    [{:fn/timepoint [:time/first-entered-state :state/awaiting-payment]}
+     {:fn/period ["PT24H"]}]},
+   :template :trade-payment-reminder}
+  {:name :notification/label-ready,
+   :on :transition/operator-mark-label-ready,
+   :to :actor.role/provider,
+   :template :trade-label-ready}
+  {:name :notification/ship-reminder,
+   :on :transition/operator-mark-label-ready,
+   :to :actor.role/provider,
+   :at
+   {:fn/plus
+    [{:fn/timepoint [:time/first-entered-state :state/label-ready]}
+     {:fn/period ["P3D"]}]},
+   :template :trade-ship-reminder}
+  {:name :notification/ship-late-provider,
+   :on :transition/operator-mark-label-ready,
+   :to :actor.role/provider,
+   :at
+   {:fn/plus
+    [{:fn/timepoint [:time/first-entered-state :state/label-ready]}
+     {:fn/period ["P5D"]}]},
+   :template :trade-ship-late-provider}
+  {:name :notification/ship-late-customer,
+   :on :transition/operator-mark-label-ready,
+   :to :actor.role/customer,
+   :at
+   {:fn/plus
+    [{:fn/timepoint [:time/first-entered-state :state/label-ready]}
+     {:fn/period ["P5D"]}]},
+   :template :trade-ship-late-customer}
+  {:name :notification/parcel-delivered,
+   :on :transition/operator-mark-delivered,
+   :to :actor.role/customer,
+   :template :trade-parcel-delivered}
+  {:name :notification/parcel-delivered-from-label-ready,
+   :on :transition/operator-mark-delivered-from-label-ready,
+   :to :actor.role/customer,
+   :template :trade-parcel-delivered}
+  {:name :notification/problem-reported,
+   :on :transition/report-problem,
+   :to :actor.role/provider,
+   :template :trade-problem-reported}
+  {:name :notification/problem-reported-from-in-transit,
+   :on :transition/report-problem-from-in-transit,
+   :to :actor.role/provider,
+   :template :trade-problem-reported}
+  {:name :notification/review-wanted,
+   :on :transition/mark-received,
+   :to :actor.role/customer,
+   :template :trade-review-wanted}
+  {:name :notification/review-wanted-from-in-transit,
+   :on :transition/mark-received-from-in-transit,
+   :to :actor.role/customer,
+   :template :trade-review-wanted}
+  {:name :notification/review-wanted-after-auto-received,
+   :on :transition/auto-mark-received,
+   :to :actor.role/customer,
+   :template :trade-review-wanted}
+  {:name :notification/review-published,
+   :on :transition/review-by-customer,
+   :to :actor.role/provider,
+   :template :trade-review-published}]}
