@@ -36,6 +36,7 @@ const passport = require('passport');
 
 const auth = require('./auth');
 const apiRouter = require('./apiRouter');
+const { startTradeJobs } = require('./services/trades');
 const wellKnownRouter = require('./wellKnownRouter');
 const webmanifestResourceRoute = require('./resources/webmanifest');
 const robotsTxtRoute = require('./resources/robotsTxt');
@@ -59,6 +60,14 @@ const TRUST_PROXY = process.env.SERVER_SHARETRIBE_TRUST_PROXY || null;
 const CSP = process.env.REACT_APP_CSP;
 const cspReportUrl = '/csp-report';
 const cspEnabled = CSP === 'block' || CSP === 'report';
+
+// Stripe posts its events here (apiRouter.js). The requests are verified by their signature, which
+// is checked against the raw body, so they skip the JSON parser and basic authentication below.
+const STRIPE_WEBHOOK_PATH = '/api/stripe/webhooks';
+// Shippo posts tracking updates here, with a secret token in the URL, so it skips basic
+// authentication too
+const SHIPPO_WEBHOOK_PATH = '/api/shippo/webhooks';
+const WEBHOOK_PATHS = [STRIPE_WEBHOOK_PATH, SHIPPO_WEBHOOK_PATH];
 
 // Without these, something will break for sure
 const MANDATORY_ENV_VARIABLES = [
@@ -112,10 +121,11 @@ if (cspEnabled) {
 
   // When a CSP directive is violated, the browser posts a JSON body
   // to the defined report URL and we need to parse this body.
-  app.use(
-    bodyParser.json({
-      type: ['json', 'application/csp-report'],
-    })
+  const jsonParser = bodyParser.json({
+    type: ['json', 'application/csp-report'],
+  });
+  app.use((req, res, next) =>
+    req.path === STRIPE_WEBHOOK_PATH ? next() : jsonParser(req, res, next)
   );
 
   // CSP can be turned on in report or block mode. In report mode, the
@@ -214,7 +224,10 @@ if (!dev) {
 
   // If BASIC_AUTH_USERNAME and BASIC_AUTH_PASSWORD have been set - let's use them
   if (hasUsername && hasPassword) {
-    app.use(auth.basicAuth(USERNAME, PASSWORD));
+    const basicAuth = auth.basicAuth(USERNAME, PASSWORD);
+    app.use((req, res, next) =>
+      WEBHOOK_PATHS.includes(req.path) ? next() : basicAuth(req, res, next)
+    );
   }
 }
 
@@ -349,6 +362,8 @@ const server = app.listen(PORT, () => {
   if (dev) {
     console.log(`Open http://localhost:${PORT}/ and start hacking!\n`); // eslint-disable-line no-console
   }
+  // Releases card holds of trades that expired without both shipping payments (hourly)
+  startTradeJobs();
 });
 
 // Graceful shutdown:

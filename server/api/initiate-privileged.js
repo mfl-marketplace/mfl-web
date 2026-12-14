@@ -11,6 +11,7 @@ const {
   fetchCommission,
 } = require('../api-util/sdk');
 const { sanitizePushPaymentBodyParams } = require('../api-util/pushPaymentMethodValidation');
+const { isTradeProcess, tradeProcessForbiddenError } = require('../services/trades/guard');
 
 const { Money } = sharetribeSdk.types;
 
@@ -59,6 +60,10 @@ module.exports = (req, res) => {
     bodyParams = sanitizePushPaymentBodyParams(incomingBodyParams);
   } catch (e) {
     return handleError(res, e, { skipErrorLogging: true });
+  }
+  // MiniFigLand: trades start only through /api/trades, which checks the figures and allowance
+  if (isTradeProcess(bodyParams?.processAlias)) {
+    return handleError(res, tradeProcessForbiddenError(), { skipErrorLogging: true });
   }
   const transitionName = bodyParams.transition;
   // Share one cookie token store so a refresh during listings.show is reused for exchangeToken.

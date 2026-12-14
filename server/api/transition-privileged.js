@@ -11,6 +11,7 @@ const {
   throwErrorIfNegotiationOfferHasInvalidHistory,
 } = require('../api-util/negotiation');
 const { sanitizePushPaymentBodyParams } = require('../api-util/pushPaymentMethodValidation');
+const { isTradeProcess, tradeProcessForbiddenError } = require('../services/trades/guard');
 const {
   createCookieTokenStore,
   getSdk,
@@ -137,6 +138,10 @@ module.exports = (req, res) => {
     .then(responses => {
       const [showTransactionResponse, fetchAssetsResponse] = responses;
       const transaction = showTransactionResponse.data.data;
+      // MiniFigLand: trade transitions run only through /api/trades
+      if (isTradeProcess(transaction?.attributes?.processName)) {
+        throw tradeProcessForbiddenError();
+      }
       const listing = getListingRelationShip(showTransactionResponse.data);
       const commissionAsset = fetchAssetsResponse.data.data[0];
 

@@ -5,6 +5,7 @@ const {
   handleError,
   serialize,
 } = require('../api-util/sdk');
+const { cancelMembershipOfDeletedAccount } = require('../services/membership');
 
 const stripeRelatedStatesForBookings = [
   'state/pending-payment',
@@ -69,6 +70,10 @@ module.exports = (req, res) => {
       states: stripeRelatedStatesForDigitalDownload.join(','),
     });
 
+  // The user's membership subscription (Stripe Billing) is ours, not Sharetribe's, so
+  // deleteFromStripe doesn't end it. It's cancelled after the account is deleted.
+  let membershipCustomerId = null;
+
   // Check for any states that may contain incomplete Stripe actions
   Promise.all([
     ongoingBookingsWithIncompletePaymentProcessing(),
@@ -80,11 +85,19 @@ module.exports = (req, res) => {
       if (hasOngoingTransactionsWithIncompletePaymentProcessing(responses)) {
         throw new Error(HAS_INCOMPLETE_TRANSACTIONS);
       }
+      return sdk.currentUser.show();
+    })
+    .then(currentUserResponse => {
+      const { metadata } = currentUserResponse.data.data.attributes.profile;
+      membershipCustomerId = metadata?.stripeCustomerId || null;
       return getTrustedSdk(req, res, tokenStore);
     })
     .then(trustedSdk => {
       return trustedSdk.currentUser.delete({ currentPassword, deleteFromStripe: true });
     })
+    .then(apiResponse =>
+      cancelMembershipOfDeletedAccount(membershipCustomerId).then(() => apiResponse)
+    )
     .then(apiResponse => {
       const { status, statusText, data } = apiResponse;
       res
