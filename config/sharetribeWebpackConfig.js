@@ -88,7 +88,9 @@ const applySharetribeConfigs = (config, options) => {
     // Add custom externals as server doesn't need to bundle everything
     newConfig.externals = [
       '@loadable/component',
-      nodeExternals(), // Ignore all modules in node_modules folder
+      // Ignore all modules in node_modules folder, except CSS files (e.g. @fontsource fonts):
+      // Node can't require CSS, so webpack has to handle those like the app's own CSS.
+      nodeExternals({ allowlist: [/\.css$/] }),
     ];
 
     // Use a 'node' subdirectory for the server build
